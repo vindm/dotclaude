@@ -4,6 +4,31 @@ All notable changes to dotclaude are documented here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project loosely follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html) — minor versions for new layers / skills / principles, patches for fixes and doc corrections.
 
+## [3.4.2] - 2026-09-08
+
+### Fixed
+
+- **`check-git-safety` refused ordinary work as a force push, and did it often.** The rule
+  asked two unrelated questions of the whole command — «is there a `git … push` anywhere?»
+  and «is there a flag containing an f anywhere?» — with nothing tying the flag to the push;
+  the flag pattern was also unanchored on the right, so it matched any flag with an f inside
+  it. A script that pushed and ALSO tested a file, removed a temp file, or carried a commit
+  message mentioning a flag was blocked. Every other rule shared the shape: `.*` steps over
+  `;` and `&&` without noticing, so a dry-run clean beside an unrelated remove read as a
+  destructive clean. The command is now split into the shell's own commands and each rule is
+  asked of one command at a time, so a flag is only read as belonging to the verb it sits
+  with. Backslash continuations are joined first, so a wrapped destructive command is caught
+  deliberately rather than by accident.
+- **The cost was not the false alarm but what it teaches.** A guard that cries wolf on
+  ordinary work gets routed around, and then it guards nothing.
+
+### Added
+
+- **`test-check-git-safety.sh`** — the hook had no test, which is why this survived. It drives
+  the real hook with whole command strings in both directions: fourteen destructive forms that
+  must stay blocked (including the flag moved to the end of the line, which is the reason this
+  hook exists at all) and eleven ordinary ones that must not be. Seen red on the broken hook.
+
 ## [3.4.1] - 2026-09-08
 
 ### Fixed
