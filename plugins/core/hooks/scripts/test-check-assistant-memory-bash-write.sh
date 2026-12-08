@@ -67,6 +67,8 @@ memory:
     - universal
   exempt:
     - MEMORY.md
+  productTerms:
+    - Otto
   homes:
     - "a rule the runtime obeys -> policies/"
 YML
@@ -106,6 +108,15 @@ rm -f "$ESC"
 # 11. And a note reached through the hatch is not reported afterwards either —
 #     the snapshot moved on while the hatch was open, which is the intent.
 t "after hatch removed, earlier write not re-reported" 0
+
+# 12. A note that declares `type: user` but names the product, written by a shell
+#     command -> reported: the shell door asks the same second question.
+{ printf -- '---\nmetadata:\n  type: user\n---\nOtto must verify before saying not done\n'; } > "$MEM/doctrine.md"
+t "type: user naming the product -> reported" 2
+
+# 13. The same note saying why it is still about the person -> quiet.
+{ printf -- '---\nmetadata:\n  type: user\n  not_product: his wish about how I work, not a rule of Otto\n---\nI create Otto bots myself\n'; } > "$MEM/bots.md"
+t "product-naming note with a not_product reason -> quiet" 0
 
 echo
 echo "$pass passed, $fail failed"

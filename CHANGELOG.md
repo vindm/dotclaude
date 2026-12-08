@@ -4,6 +4,29 @@ All notable changes to dotclaude are documented here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project loosely follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html) — minor versions for new layers / skills / principles, patches for fixes and doc corrections.
 
+## [3.5.0] - 2026-12-08
+
+### Added
+
+- **The memory guard now checks a declaration against the note it declares.** A note was let
+  into assistant memory as soon as it said `type: user` or `scope: universal`, and nothing
+  asked whether that was true. On the project that asked for the guard, a rule its product
+  must obey (a personal assistant must not show stale information; «not done» is checked
+  against the source first) sat in memory for days as `type: user`, because the person had
+  said it, and a rule of the engine's development sat there the same way. No runtime and no
+  other checkout could read either. The guard cannot tell what a note is about, but it can
+  see when a note names the product: a new key, `memory.productTerms`, lists the words that
+  do, and a note naming one must carry `not_product: <why it is still not a rule the product
+  must obey>` (twenty characters at least, so «n/a» is not a reason). Matching folds case in
+  Python, because a shell `grep -i` under the C locale hooks run in folds no Cyrillic. Without
+  `productTerms` the guard asks only the old question.
+- **One verdict for both doors.** `hooks/scripts/_memory_note_check.sh` holds the check;
+  `check-assistant-memory-write.sh` (the editor's door) and `check-assistant-memory-bash-write.sh`
+  (the shell's) both source it, so the two cannot drift apart. An Edit is judged on the note as
+  it will stand, with its new text applied, so a product term the edit brings in is caught too.
+- Tests: eight new cases in `test-check-assistant-memory-write.sh` and two in
+  `test-check-assistant-memory-bash-write.sh`, each seen red on 3.4.2.
+
 ## [3.4.2] - 2026-09-08
 
 ### Fixed

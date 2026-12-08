@@ -21,6 +21,10 @@ memory:
     - user
   allowScopes:
     - universal
+  productTerms:
+    - Otto
+    - Отто
+    - инстанс
   homes:
     - "engine anti-patterns -> repo/.claude/dotclaude/code-anti-patterns.md"
     - "engine rules -> repo/policies/"
@@ -85,6 +89,25 @@ msg=$(jq -n --arg p "$MEM/x.md" '{tool_name:"Write",tool_input:{file_path:$p,con
 if printf '%s' "$msg" | grep -q "code-anti-patterns.md" && printf '%s' "$msg" | grep -q "repo/policies/"; then
   pass=$((pass+1)); echo "ok   block-message-lists-homes"
 else fail=$((fail+1)); echo "FAIL block-message-lists-homes"; printf '%s\n' "$msg"; fi
+
+echo "--- a declaration is checked against the note: one that names the product says why ---"
+# The class that got through: a rule the product must obey, filed as `type: user`
+# because the person had said it.
+t user-note-naming-product-blocked  2 Write "$MEM/stale.md"  $'---\nmetadata:\n  type: user\n---\nDima: the worst Otto can do is show stale info'
+t universal-naming-product-blocked  2 Write "$MEM/stale2.md" $'---\ntype: feedback\nscope: universal\n---\nevery инстанс must verify first'
+t product-term-folds-cyrillic-case  2 Write "$MEM/stale3.md" $'---\ntype: user\n---\nотто показывает старое'
+t not-product-token-is-no-reason    2 Write "$MEM/stale4.md" $'---\ntype: user\nnot_product: n/a\n---\nOtto bots'
+t not-product-reason-allows         0 Write "$MEM/bots.md"   $'---\ntype: user\nnot_product: his wish about how I work, not what Otto does\n---\nI create Otto bots myself'
+t no-product-term-needs-no-reason   0 Write "$MEM/plain.md"  $'---\ntype: user\n---\nDima lives in Bali'
+printf -- '---\ntype: user\n---\nDima prefers short answers\n' > "$MEM/edit-target.md"
+edit_payload=$(jq -n --arg p "$MEM/edit-target.md" '{tool_name:"Edit",tool_input:{file_path:$p,old_string:"short answers",new_string:"that Otto answers short"}}')
+printf '%s' "$edit_payload" | bash "$HOOK" >/dev/null 2>&1
+if [ $? -eq 2 ]; then pass=$((pass+1)); echo "ok   edit-bringing-a-product-term-blocked"
+else fail=$((fail+1)); echo "FAIL edit-bringing-a-product-term-blocked"; fi
+msg=$(jq -n --arg p "$MEM/y.md" --arg c $'---\ntype: user\n---\nOtto must check' '{tool_name:"Write",tool_input:{file_path:$p,content:$c}}' | bash "$HOOK" 2>&1 >/dev/null)
+if printf '%s' "$msg" | grep -q "names the product (Otto" && printf '%s' "$msg" | grep -q "not_product:"; then
+  pass=$((pass+1)); echo "ok   block-message-names-the-term-and-the-way-out"
+else fail=$((fail+1)); echo "FAIL block-message-names-the-term-and-the-way-out"; printf '%s\n' "$msg"; fi
 
 echo; echo "passed $pass, failed $fail"
 [ "$fail" -eq 0 ]

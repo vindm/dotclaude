@@ -30,7 +30,8 @@
 # a second home for one rule.
 #
 # Config-driven: reuses the `memory:` block check-assistant-memory-write.sh reads
-# (allowTypes / allowScopes / exempt / homes). NO-OP when there is no such block.
+# (allowTypes / allowScopes / exempt / homes / productTerms) and its verdict
+# (_memory_note_check.sh). NO-OP when there is no such block.
 #
 # Wire as PostToolUse on "Bash". Exit 0 = quiet, 2 = report to Claude.
 
@@ -115,29 +116,16 @@ cp "$now" "$cache" 2>/dev/null
 
 [ -z "$changed" ] && exit 0
 
-# A changed note is reported only when its OWN declaration does not permit it to
-# live here — the same question the pre-tool sibling asks of the payload.
-allow_types=$(read_cfg memory.allowTypes "");   [ -z "$allow_types" ]  && allow_types="user"
-allow_scopes=$(read_cfg memory.allowScopes ""); [ -z "$allow_scopes" ] && allow_scopes="universal"
-
+# A changed note is reported only when its OWN text does not permit it to live
+# here: the same verdict the pre-tool sibling asks of the payload, from one home.
+. "$HERE/_memory_note_check.sh"
 offending=""
 while IFS= read -r base; do
   [ -z "$base" ] && continue
   f="$mem/$base"
   [ -f "$f" ] || continue
-  head_txt=$(head -n 20 "$f" 2>/dev/null)
-  nt=$(printf '%s\n' "$head_txt" | sed -n 's/^[[:space:]]*type:[[:space:]]*//p'  | head -n 1 | tr -d '[:space:]')
-  ns=$(printf '%s\n' "$head_txt" | sed -n 's/^[[:space:]]*scope:[[:space:]]*//p' | head -n 1 | tr -d '[:space:]')
-  ok=0
-  while IFS= read -r t; do
-    [ -n "$t" ] && [ -n "$nt" ] && [ "$nt" = "$t" ] && { ok=1; break; }
-  done <<< "$allow_types"
-  if [ "$ok" = "0" ]; then
-    while IFS= read -r s; do
-      [ -n "$s" ] && [ -n "$ns" ] && [ "$ns" = "$s" ] && { ok=1; break; }
-    done <<< "$allow_scopes"
-  fi
-  [ "$ok" = "0" ] && offending+="  - $base (type: ${nt:-<none>}, scope: ${ns:-<none>})"$'\n'
+  problem=$(memory_note_problem "$(cat "$f" 2>/dev/null)")
+  [ -n "$problem" ] && offending+="  - $base: $problem"$'\n'
 done <<< "$changed"
 
 [ -z "$offending" ] && exit 0
@@ -154,8 +142,11 @@ ${offending}
 Assistant memory is keyed by this machine's absolute project path — it does not move
 with the project, and no runtime, checkout or teammate can read it. The command already
 ran, so undo it by hand: delete the note and put the knowledge in its home.
-${homes_list}A lesson that truly needs no project: add \`scope: universal\` to its frontmatter.
+${homes_list}A rule the product must obey is not about the person even when the person said it.
+A lesson that truly needs no project: add \`scope: universal\` to its frontmatter.
 About the person you work with: \`type: user\` — or ~/.claude/CLAUDE.md.
+Either one, when the note names the product: add \`not_product: <why it is still not a
+rule the product must obey>\` to its frontmatter.
 Legit memory write (the user asked for it) — ask first, then:
   touch "\$CLAUDE_PROJECT_DIR/.claude/.runtime/allow-memory-write"   # remove right after
 EOF

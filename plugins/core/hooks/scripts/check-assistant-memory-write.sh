@@ -15,11 +15,14 @@
 #     allowTypes:  [ user ]        # frontmatter `type:` values that MAY live here
 #     allowScopes: [ universal ]   # frontmatter `scope:` values that MAY live here
 #     exempt:      [ MEMORY.md ]   # basenames always writable (the index itself)
+#     productTerms: [ Otto ]      # words naming the product: a note that names one must say
+#                                  # in `not_product:` why it is not a rule the product obeys
 #     homes:                       # shown in the block: where each kind goes instead
 #       - "engine anti-patterns, traps -> .claude/dotclaude/code-anti-patterns.md"
 #
 # A note is allowed only when it DECLARES why it may live here (type or scope);
 # an undeclared note is project knowledge by default — the recoverable side.
+# The declaration is then checked against the note itself (_memory_note_check.sh).
 #
 # Wire as PreToolUse on "Write|Edit|NotebookEdit". Exit 0 = allow, 2 = block.
 
@@ -64,31 +67,29 @@ done <<EOF
 $exempt
 EOF
 
-# The note's own declaration: a Write carries the content; an Edit edits what is
-# on disk; a brand-new file reached by Edit has declared nothing.
+# The note as it will stand: a Write carries the content; an Edit is applied to what
+# is on disk, so a term its new text brings in is judged too; a brand-new file reached
+# by Edit has declared nothing.
 tool=$(printf '%s' "$payload" | jq -r '.tool_name // empty' 2>/dev/null || echo "")
 if [ "$tool" = "Write" ]; then
-  head_txt=$(printf '%s' "$payload" | jq -r '.tool_input.content // empty' 2>/dev/null | head -n 20)
+  note_txt=$(printf '%s' "$payload" | jq -r '.tool_input.content // empty' 2>/dev/null)
 elif [ -f "$f" ]; then
-  head_txt=$(head -n 20 "$f" 2>/dev/null)
+  note_txt=$(printf '%s' "$payload" | python3 -c '
+import json, sys
+p = json.load(sys.stdin).get("tool_input") or {}
+text = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+old, new = p.get("old_string") or "", p.get("new_string") or ""
+if old:
+    text = text.replace(old, new) if p.get("replace_all") else text.replace(old, new, 1)
+sys.stdout.write(text)
+' "$f" 2>/dev/null || cat "$f" 2>/dev/null)
 else
-  head_txt=""
+  note_txt=""
 fi
-note_type=$(printf '%s\n' "$head_txt" | sed -n 's/^[[:space:]]*type:[[:space:]]*//p' | head -n 1 | tr -d '[:space:]')
-note_scope=$(printf '%s\n' "$head_txt" | sed -n 's/^[[:space:]]*scope:[[:space:]]*//p' | head -n 1 | tr -d '[:space:]')
 
-allow_types=$(read_cfg memory.allowTypes "");   [ -z "$allow_types" ]  && allow_types="user"
-allow_scopes=$(read_cfg memory.allowScopes ""); [ -z "$allow_scopes" ] && allow_scopes="universal"
-while IFS= read -r t; do
-  [ -n "$t" ] && [ -n "$note_type" ] && [ "$note_type" = "$t" ] && exit 0
-done <<EOF
-$allow_types
-EOF
-while IFS= read -r s; do
-  [ -n "$s" ] && [ -n "$note_scope" ] && [ "$note_scope" = "$s" ] && exit 0
-done <<EOF
-$allow_scopes
-EOF
+. "$HERE/_memory_note_check.sh"
+problem=$(memory_note_problem "$note_txt")
+[ -z "$problem" ] && exit 0
 
 homes_list=""
 while IFS= read -r h; do
@@ -96,15 +97,17 @@ while IFS= read -r h; do
 done <<EOF
 $homes
 EOF
-declared="type: ${note_type:-<none>}, scope: ${note_scope:-<none>}"
 cat >&2 <<EOF
 BLOCKED: project knowledge written to ASSISTANT MEMORY: $base
 Assistant memory is keyed by this machine's absolute project path — it does not
 move with the project and no runtime, checkout or teammate can read it. This note
-declares $declared; only $(printf '%s' "$allow_types" | tr '\n' ',' | sed 's/,$//') (type) or $(printf '%s' "$allow_scopes" | tr '\n' ',' | sed 's/,$//') (scope) may live here.
+$problem.
 Put it in the project home it belongs to:
-${homes_list}A lesson that truly needs no project: add \`scope: universal\` to its frontmatter.
+${homes_list}A rule the product must obey is not about the person even when the person said it.
+A lesson that truly needs no project: add \`scope: universal\` to its frontmatter.
 About the person you work with: \`type: user\` — or ~/.claude/CLAUDE.md.
+Either one, when the note names the product: add \`not_product: <why it is still not a
+rule the product must obey>\` to its frontmatter.
 Legit memory write (user asked for it) — ask first, then:
   touch "\$CLAUDE_PROJECT_DIR/.claude/.runtime/allow-memory-write"   # remove right after
 EOF
