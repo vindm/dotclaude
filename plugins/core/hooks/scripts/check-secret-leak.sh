@@ -10,12 +10,12 @@ file=$(echo "$input" | jq -r '.tool_input.file_path // empty')
 case "$file" in *.env*|*node_modules*) exit 0 ;; esac
 
 # AWS access key, OpenAI/Anthropic-prefix, GitHub PAT, Stripe keys
-if grep -nE '(AKIA[0-9A-Z]{16}|sk-[A-Za-z0-9]{30,}|ghp_[A-Za-z0-9]{30,}|pk_(test|live)_[A-Za-z0-9]{20,}|sk_(test|live)_[A-Za-z0-9]{20,})' "$file" 2>/dev/null | grep -v 'allow-secret' > /tmp/.dc-sec.$$; then
+report=$(mktemp "${TMPDIR:-/tmp}/dc-sec.XXXXXX")
+trap 'rm -f "$report"' EXIT
+if grep -nE '(AKIA[0-9A-Z]{16}|sk-[A-Za-z0-9]{30,}|ghp_[A-Za-z0-9]{30,}|pk_(test|live)_[A-Za-z0-9]{20,}|sk_(test|live)_[A-Za-z0-9]{20,})' "$file" 2>/dev/null | grep -v 'allow-secret' | cut -d: -f1 > "$report"; then
   echo "❌ Credential pattern detected:" >&2
-  while IFS= read -r line; do echo "  $file:$line" >&2; done < /tmp/.dc-sec.$$
+  while IFS= read -r line; do echo "  $file:$line [credential redacted]" >&2; done < "$report"
   echo "   Move secret to .env (gitignored). Override: \`// allow-secret: <reason>\`" >&2
-  rm -f /tmp/.dc-sec.$$
   exit 2
 fi
-rm -f /tmp/.dc-sec.$$
 exit 0

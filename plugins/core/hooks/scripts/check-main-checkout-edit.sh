@@ -40,7 +40,7 @@ POLICED_REL=$(read_cfg worktree.policedRepo "")
 [ -z "$POLICED_REL" ] && exit 0
 
 PREFIX=$(read_cfg worktree.namePrefix "wt-")
-SKILL=$(read_cfg worktree.skillPath ".claude/skills/worktree/SKILL.md")
+SKILL=$(read_cfg worktree.skillPath "dotclaude:worktree")
 # No arrays / mapfile — this must run under macOS's bash 3.2 too.
 
 f=$(jq -r '.tool_input.file_path // .tool_input.notebook_path // empty' 2>/dev/null || echo "")
@@ -107,13 +107,22 @@ while IFS= read -r e; do
   exempt_list+="${exempt_list:+|}$e"
 done < <(read_cfg worktree.exempt "")
 
+recipe=$(read_cfg worktree.recipe "")
+if [ -n "$recipe" ]; then
+  printf -v creation_hint '  python3 %q --config %q create <slug>' "$HERE/../../skills/worktree/scripts/worktree.py" "$yml"
+  creation_hint+=$'\n  # use the absolute path returned in JSON for every subsequent edit'
+else
+  creation_hint="  Configure worktree.recipe through dotclaude:worktree to use the shared executor."
+  creation_hint+=$'\n  Existing project-specific lifecycle instructions and setup hints still apply:'
+  creation_hint+=$'\n'"${setup_hint}"
+fi
+
 cat >&2 <<EOF
 BLOCKED: substantive edit in the MAIN checkout: $rel
 Concurrent sessions collide in main (shared index + working files) — every
 substantive change goes through a dedicated worktree:
 
-  git -C "$main_root" worktree add ../${PREFIX}<slug> -b feat/<slug>
-${setup_hint}  # then edit ../${PREFIX}<slug>/$rel
+${creation_hint}
 
 Exempt in main: ${exempt_list}
 Legit main edit (merge-conflict resolution, user-approved hotfix) — ask first, then:

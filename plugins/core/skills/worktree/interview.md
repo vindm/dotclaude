@@ -1,8 +1,8 @@
 # `/dotclaude:worktree` interview
 
-4-5 questions, adaptive. Skip what Phase 1 (concurrency scan) already
-answered — EXCEPT W2, which is a judgment call the scan can inform but never
-settle. The goal: the calibration that turns the tested template into this
+Optional question bank. Skip what Phase 1 or an existing approved decision already
+answered. W2 needs an explicit policy decision, which may already be recorded;
+the scan alone cannot authorize exemptions. The goal: the calibration that turns the tested template into this
 project's guard — which repo, what stays free, how a fresh worktree becomes
 buildable, what the close protocol gates on.
 
@@ -18,7 +18,7 @@ Lead with the topology you already read. Multi-repo zones usually police ONE
 actively-developed repo; read-only references and data directories are
 naturally out of scope (the hook ignores other repos by design).
 
-## W2 — The exempt list (mandatory; THE markdown-as-code question)
+## W2 — The exempt list (resolve only if no approved policy exists)
 
 > "Which paths in the main checkout should stay freely editable? My default
 > exempt candidates: `docs/`, root `README.md`, `LICENSE*`, per-machine
@@ -41,8 +41,8 @@ their call — it's their project.
 > symlink; `.env` → copy `.env.example` then fill; a per-machine config →
 > copy the committed `*.example`)"
 
-Every file gets an explicit recipe — these lines become both the lifecycle
-skill's setup step and the hook's block-message hint. A worktree that can't
+Every required file gets an explicit recipe in project data or an existing
+preparation script called by the shared executor. A worktree that can't
 build sends the user straight back to editing main.
 
 ## W4 — Verify command + close gates
@@ -52,7 +52,7 @@ build sends the user straight back to editing main.
 > Anything else the close protocol should gate on (lint, integrity checks,
 > a diff review convention)?"
 
-The verify command also drives the Phase 5 smoke run — it must be the REAL
+The verify command also drives the executor smoke run — it must be the REAL
 build/render, not a formatter; derived-artifact dirt only shows up under the
 real thing.
 

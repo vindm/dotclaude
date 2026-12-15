@@ -1,8 +1,10 @@
 {
   "name": "dotclaude-design",
   "description": "A design/UX audit layer for Claude Code. /dotclaude:design elicits your design north-star; ux, flow, pages, a11y, interaction, and design-token audits grade every screen against it, plus a product-designer IA/flow spec.",
-  "version": "3.0.0",
-  "author": { "name": "Dima Vinokurov" },
+  "version": "3.2.0",
+  "author": {
+    "name": "Dima Vinokurov"
+  },
   "homepage": "https://github.com/vindm/dotclaude",
   "repository": "https://github.com/vindm/dotclaude",
   "license": "MIT"

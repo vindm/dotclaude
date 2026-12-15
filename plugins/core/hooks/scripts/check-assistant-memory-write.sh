@@ -52,7 +52,11 @@ f=$(printf '%s' "$payload" | jq -r '.tool_input.file_path // .tool_input.noteboo
 # Only the assistant-memory store is policed.
 case "$f" in
   */.claude/projects/*/memory/*) ;;
-  *) exit 0 ;;
+  *)
+    # Host adapters may provide their native file-backed memory root.
+    [ -n "${DOTCLAUDE_MEMORY_DIR:-}" ] || exit 0
+    case "$f" in "$DOTCLAUDE_MEMORY_DIR"/*) ;; *) exit 0 ;; esac
+    ;;
 esac
 
 # Escape hatch — create ONLY on the user's explicit ask; remove right after.

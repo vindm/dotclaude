@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Parsing half of check-delivery-claim.sh — everything that is not a git call.
+"""Parse delivery claims and verification receipts for check-delivery-claim.sh.
 
 Two mistake classes this prevents, both of which a pure-bash hook would walk into:
 
@@ -33,7 +33,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import _read_dotclaude_yml as ydr  # noqa: E402  (same dir; one YAML parser, not two)
 
 # The rungs, weakest first. Each names a claim class and the evidence that settles
-# it; the evidence itself is gathered by the shell half, which owns the git calls.
+# it. The shell hook and _delivery_status.py gather Git evidence.
 RUNGS = ("committed", "merged", "pushed", "verified")
 
 # Shipped English defaults. The plugin must stay project-agnostic (CONTRIBUTING),
@@ -99,6 +99,7 @@ def cmd_claims(yml_path):
     cfg = ydr.load(yml_path)
     hay = _fold(msg)
     found_any_phrase = False
+    verified = False
 
     for rung in RUNGS:
         phrases = list(DEFAULT_PHRASES[rung])
@@ -110,13 +111,18 @@ def cmd_claims(yml_path):
         for p in sorted(set(phrases), key=len, reverse=True):
             if _fold(p) in hay:
                 sys.stdout.write("%s\t%s\n" % (rung, p))
+                if rung == "verified":
+                    verified = True
                 break
 
-    ack = list(DEFAULT_SKIP_ACK) + _as_list(ydr.lookup(cfg, "delivery.claimsSkipAck"))
-    for p in sorted(set(ack), key=len, reverse=True):
-        if _fold(p) in hay:
-            sys.stdout.write("_skipack\t%s\n" % p)
-            break
+    # An exception only qualifies a verification claim. On its own it must
+    # leave stdout empty so ordinary prose never starts repository scans.
+    if verified:
+        ack = list(DEFAULT_SKIP_ACK) + _as_list(ydr.lookup(cfg, "delivery.claimsSkipAck"))
+        for p in sorted(set(ack), key=len, reverse=True):
+            if _fold(p) in hay:
+                sys.stdout.write("_skipack\t%s\n" % p)
+                break
 
     if not found_any_phrase:
         # A delivery: block exists (the shell half checked) but not one phrase

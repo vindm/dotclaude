@@ -1,75 +1,35 @@
 ---
 name: element-reuse
-description: Before reusing an existing string, component, or copy pattern on a NEW surface — locate its current usage with grep, classify both the existing and the proposed surface by type, and apply the verdict matrix. Catches first-touch copy leaking onto a daily-driver surface, a bug invisible to lint, code review, and per-surface visual review. Load at design time and audit time on any borrowed user-visible element.
+description: "Use when reusing a user-visible string or component in a new context, or when auditing suspected context-mismatched reuse."
 ---
 
-# Element reuse (Gate A)
+# Element reuse
 
-When you reuse an existing user-visible element on a new surface, you risk shipping the same intent into a context it wasn't authored for. The canonical scenario: a greeting string lives in the codebase, authored for a first-touch wizard. A developer building a daily-home widget needs a greeting line, greps, finds it, reuses it. The diff looks clean — an existing key, the cheapest-looking change. The user then sees "Hi — I'm your assistant, let me show you around" every single morning. Lint passes (the import resolves), code review passes (the diff is fine in isolation), visual review of the surface alone passes (the copy "reads OK" if you don't know the journey). It's only visible if someone asks: *what context was this authored for, and does it match this new surface?* That question is this gate.
+Check whether an element’s meaning remains true in its new context. Its origin
+on a different screen is a reason to inspect it, not a reason to reject it.
 
-Run at **both** moments:
-- **Design time** — Section 0a of the spec, for every existing element the spec proposes to reuse.
-- **Audit time** — first action when any borrowed string/component is detected on the captured surface. This catches implementation drift: the spec said "fresh string authored for daily-driver", but the implementation reached for the nearest existing string to save time. The design-time gate saw new authorship; the audit-time gate catches the silent substitution.
+1. Locate the existing and proposed usage in source. Read enough surrounding code
+   to identify its promise, referent, effect, prerequisites and when users see it.
+   Use supplied fixture facts for hypothetical decisions; do not invent file:line
+   evidence or claim a repository was inspected when it was not.
+2. Compare audience knowledge, frequency, action semantics, access/confirmation
+   rules, state and localization context. Inspect relevant entry paths when these
+   facts depend on them; use journey-mapping only for an unresolved journey question.
+3. Decide **compatible**, **mismatch**, or **unverified**, explaining the concrete
+   reason. Preserve reusable neutral primitives and shared behavior. A mismatch
+   needs a context-appropriate variant or changed usage; it does not automatically
+   require a new component or duplicated implementation.
+4. For implementation/audit, verify the actual rendered use and handler against
+   the intended context. Reuse current evidence when the relevant implementation
+   has not changed. Report findings with location, user impact and a targeted fix;
+   severity follows harm and reach rather than the fact that copy was reused.
 
-## Procedure
+Examples: a Save action can serve settings and a daily editor when it saves the
+same kind of draft with the same semantics. An onboarding introduction repeated
+on a returning user’s daily dashboard misstates their familiarity. A generic
+error label reused for success misstates the outcome. Check the project’s voice
+and terminology rather than imposing a universal register by surface category.
 
-### Step 1 — Locate the existing usage
-
-Grep for the existing usage of the proposed element (a string key, a component import, a copy pattern), across this project's user-visible code directories (discover them at runtime — translation files, components, screens):
-
-```
-grep -rn "<exact-string-or-key>" <user-visible-code-dirs>
-```
-
-For each hit, capture: file:line, the surface it fires on (read the surrounding code to confirm), the role it plays there (intro / confirmation / CTA / status / error), and when the user sees it.
-
-**No grep evidence → no finding.** "I think this is reused somewhere" without a file:line is not a verdict-eligible claim.
-
-### Step 2 — Classify both contexts
-
-Classify both the existing usage site and the proposed reuse site as exactly one surface type — first-touch / daily-driver / settings / error / promotional / bridge. (This is the journey-map taxonomy; the gate is downstream of it.) If the target surface hasn't been mapped yet, stop and build the journey map first — without it the gate is guessing.
-
-### Step 3 — Apply the verdict matrix
-
-A fixed lookup; the cells are universal truths about surface-type fit, not project-tunable:
-
-| Existing context → Proposed context | Verdict |
-|---|---|
-| first-touch → daily-driver | **REJECT** — write new copy |
-| first-touch → settings | **REJECT** — write new copy |
-| first-touch → error | **REJECT** — error surfaces have their own register |
-| first-touch → first-touch (different stage) | **CAUTION** — re-introduction is itself a pattern |
-| daily-driver → daily-driver (similar role) | **OK** |
-| daily-driver → first-touch | **OK** — welcome surfaces can inherit ambient copy |
-| daily-driver → settings | **OK** if neutral; **REJECT** if it implies first-use |
-| settings → daily-driver | **REJECT** — settings register is too formal for active surfaces |
-| settings → settings | **OK** |
-| error → any non-error | **REJECT** — error register doesn't translate |
-| any → promotional | **CAUTION** — promotional surfaces interrupt; copy must earn the interrupt |
-| any → bridge | **REJECT** — bridges need authored transition copy, not borrowed |
-
-- **REJECT** = do not ship the reuse; author new copy that fits the proposed context.
-- **OK** = proceed.
-- **CAUTION** = explicit judgment call; name in writing why the reuse is intentional. An empty CAUTION row is functionally a REJECT.
-
-If you find yourself wanting to "soften" a matrix cell, the real problem is almost always unclear surface classification — re-examine the classification, not the verdict.
-
-### Step 4 — Document the audit
-
-For designs, append a section to the spec with one row per proposed reuse:
-
-```markdown
-## Section 0a — Element-reuse audit
-
-| Proposed reuse | Existing in (file:line) | Existing context | New context | Verdict |
-|---|---|---|---|---|
-| <key or component> | <path:line> | <type> | <type> | OK / CAUTION / REJECT |
-```
-
-For audits, surface findings inline as a gap, tagged at the project's highest severity tier — mismatched-context reuse is a real user-visible bug, not a polish concern.
-
-If no reuse was proposed, **say so explicitly** — "no element reuse proposed; all strings/components are new". Silence is not a no-reuse claim. And if the OK count is unusually high (most copy is borrowed), surface that as its own meta-finding: the project's voice may be over-DRY at the cost of context fit.
-
-## Non-negotiables
-
-REJECT verdicts are binding — refuse to ship work where a REJECT was overridden without authoring new copy ("the user might not notice" is wrong; the user *does* notice, and that's the whole bug class). Grep evidence with file:line is required for any verdict. CAUTION demands a written rationale. The gate applies to any user-visible element with an authored intent — strings, components, copy patterns, narration variants — not just translation strings.
+A compact comparison table helps when several reuses are in scope. For one element,
+a short evidence-backed decision is enough. A full audit covers all in-scope
+reuses and states its coverage; a local check does not become a whole-product audit.

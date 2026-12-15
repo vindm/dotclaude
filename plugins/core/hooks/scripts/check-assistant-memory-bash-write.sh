@@ -61,6 +61,7 @@ homes=$(read_cfg memory.homes "")
 # The memory store is keyed by the project's absolute path with `/` -> `-`.
 slug=$(printf '%s' "$proj" | tr '/' '-')
 mem="$HOME/.claude/projects/$slug/memory"
+mem="${DOTCLAUDE_MEMORY_DIR:-$mem}"
 [ -d "$mem" ] || exit 0
 
 payload=$(cat)

@@ -1,3 +1,6 @@
+Use only the questions needed to resolve missing intent under [SKILL.md](SKILL.md).
+Prior answers and existing project evidence count; this is not a mandatory full interview.
+
 # `/dotclaude:coding` interview
 
 4-5 questions, adaptive. Skip what Phase 1 (project scan) already answered. The goal: extract the project-specific calibration — file ceiling, recurring bug classes, existing conventions — that can't be read from code alone.
@@ -51,6 +54,7 @@ If the project has no convention docs but the codebase shows clear patterns (eve
 
 Summarize back before writing the artifact:
 
-> "Based on our chat: file ceiling = <N> LOC (warn at <M>), register note = <colleague / staff-engineer / skipping>, project-specific anti-patterns I'll write into `code-anti-patterns.md` = <count> (drawn from <list of bug classes>), existing conventions I'll respect = <key items>. About to write the artifact — confirm?"
+> "Based on our chat: file ceiling = <N> LOC (warn at <M>), register note = <colleague / staff-engineer / skipping>, project-specific anti-patterns I'll write into `code-anti-patterns.md` = <count> (drawn from <list of bug classes>), existing conventions I'll respect = <key items>. Here is the concrete artifact/config diff; any remaining unresolved choice is named."
 
-Wait for confirmation, then proceed to Phase 3 of `SKILL.md`.
+Resolve unclear intent and use the apply/verify contract in `SKILL.md`. Clear
+authorization already given for the concrete changes needs no repeated approval.

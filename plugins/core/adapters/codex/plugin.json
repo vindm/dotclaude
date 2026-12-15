@@ -1,0 +1,18 @@
+{
+  "name": "dotclaude",
+  "version": "3.7.1",
+  "description": "Code review, pre-flight, worktree isolation, guard hooks, and risk-weighted test coverage for Claude Code. Consumed as-is; /dotclaude:coding and /dotclaude:testing elicit your project's bar.",
+  "author": {
+    "name": "Dima Vinokurov"
+  },
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Dotclaude",
+    "shortDescription": "Shared engineering discipline and review workflows.",
+    "longDescription": "Code review, pre-flight, worktree isolation, guard hooks, and risk-weighted test coverage for Claude Code. Consumed as-is; /dotclaude:coding and /dotclaude:testing elicit your project's bar.",
+    "developerName": "dotclaude",
+    "category": "Productivity",
+    "capabilities": [],
+    "defaultPrompt": "Help me use Dotclaude."
+  }
+}

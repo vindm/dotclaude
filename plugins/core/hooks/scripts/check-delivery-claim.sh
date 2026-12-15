@@ -11,9 +11,9 @@
 # gets disabled within a day. This hook reads the claim the message actually makes
 # and asserts EXACTLY the rung that claim names — no claim, no sound.
 #
-#   claimed "committed"  -> no uncommitted changes in any worktree
+#   claimed "committed"  -> clean current worktree, or all trees if outside
 #   claimed "merged"     -> the branch tip is an ancestor of <mainBranch>
-#   claimed "pushed"     -> <remote>/<mainBranch>..<mainBranch> is empty
+#   claimed "pushed"     -> no checked-out branch commits missing on all remotes
 #   claimed "verified"   -> the gates receipt is fresh, 0 failed, 0 skipped
 #
 # There is deliberately NO magic escape phrase. A declaration must not be able to
@@ -64,13 +64,6 @@ REPO_REL=$(read_cfg delivery.repo "")
 # No delivery config -> this project hasn't opted in. Silent no-op.
 [ -z "$REPO_REL" ] && exit 0
 
-REPO="$proj/$REPO_REL"
-git -C "$REPO" rev-parse --git-dir >/dev/null 2>&1 || exit 0
-
-MAIN=$(read_cfg delivery.mainBranch "main")
-REMOTE=$(read_cfg delivery.remote "origin")
-GATES_CMD=$(read_cfg delivery.gatesCommand "")
-
 payload=$(cat)
 
 # Unicode claim folding needs python3 (macOS bash 3.2 cannot lowercase non-ASCII).
@@ -85,13 +78,20 @@ if ! command -v python3 >/dev/null 2>&1 || [ ! -f "$claimer" ]; then
   exit 0
 fi
 
+rungs=$(printf '%s' "$payload" | python3 "$claimer" claims "$yml" 2>/dev/null)
+[ -z "$rungs" ] && exit 0
+
+REPO="$proj/$REPO_REL"
+git -C "$REPO" rev-parse --git-dir >/dev/null 2>&1 || exit 0
+MAIN=$(read_cfg delivery.mainBranch "main")
+main_ref="refs/heads/${MAIN#refs/heads/}"
+REMOTE=$(read_cfg delivery.remote "origin")
+GATES_CMD=$(read_cfg delivery.gatesCommand "")
+
 cwd=""; sid=""
 if command -v jq >/dev/null 2>&1; then
   { read -r cwd; read -r sid; } < <(printf '%s' "$payload" | jq -r '(.cwd // ""), (.session_id // "")' 2>/dev/null)
 fi
-
-rungs=$(printf '%s' "$payload" | python3 "$claimer" claims "$yml" 2>/dev/null)
-[ -z "$rungs" ] && exit 0
 
 _sha() {
   if command -v shasum >/dev/null 2>&1; then shasum | awk '{print $1}'
@@ -114,9 +114,6 @@ if [ -n "$cwd" ] && [ -d "$cwd" ]; then
   fi
 fi
 
-head_sha=$(git -C "$tgt" rev-parse HEAD 2>/dev/null || echo "")
-dirty_sha=$(git -C "$tgt" status --porcelain 2>/dev/null | _sha)
-
 # Uncommitted — in THIS session's worktree, not every worktree of the repo.
 #
 # 🔴 Scoped deliberately. Where several agent sessions share one repo through
@@ -128,80 +125,38 @@ dirty_sha=$(git -C "$tgt" status --porcelain 2>/dev/null | _sha)
 # no "own" tree to point at; the message says which case it is.
 dirty_lines=""
 dirty_scope="this worktree"
-scan_all=0
-if [ "$tgt" = "$REPO" ] && [ -n "$cwd" ]; then
-  cwd_common2=$(git -C "$cwd" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || echo "")
-  [ "$cwd_common2" = "$repo_common" ] || scan_all=1
-elif [ -z "$cwd" ]; then
-  scan_all=1
-fi
-if [ "$scan_all" = "1" ]; then
-  dirty_scope="every worktree (this turn ran outside the repo, so there is no own tree to scope to)"
-fi
-
-_scan_dirty() {  # <worktree path>
-  st=$(git -C "$1" status --porcelain 2>/dev/null | head -8)
-  [ -z "$st" ] && return
-  n=$(git -C "$1" status --porcelain 2>/dev/null | wc -l | tr -d ' ')
-  dirty_lines+="    $1 — $n uncommitted:"$'\n'
-  dirty_lines+="$(printf '%s\n' "$st" | sed 's/^/      /')"$'\n'
-}
-
-if [ "$scan_all" = "1" ]; then
-  while IFS= read -r wt; do
-    [ -z "$wt" ] && continue
-    _scan_dirty "$wt"
-  done < <(git -C "$REPO" worktree list --porcelain 2>/dev/null | awk '$1=="worktree"{print $2}')
-else
-  _scan_dirty "$tgt"
-fi
-
-# Unmerged feature branches.
-unmerged=""
-while IFS= read -r wt; do
-  [ -z "$wt" ] && continue
-  b=$(git -C "$wt" rev-parse --abbrev-ref HEAD 2>/dev/null || echo "")
-  # Detached HEAD and the main branch itself are not "an unmerged feature branch".
-  if [ -z "$b" ] || [ "$b" = "HEAD" ] || [ "$b" = "$MAIN" ]; then continue; fi
-  if ! git -C "$REPO" merge-base --is-ancestor "$b" "$MAIN" 2>/dev/null; then
-    ahead_b=$(git -C "$REPO" rev-list --count "$MAIN..$b" 2>/dev/null || echo "?")
-    unmerged+="    $b — $ahead_b commit(s) not in $MAIN"$'\n'
+if claims committed || claims verified; then
+  scope=own
+  if [ -z "${cwd_common:-}" ] || [ "$cwd_common" != "$repo_common" ]; then
+    scope=all
+    dirty_scope="every worktree (this turn ran outside the repo, so there is no own tree to scope to)"
   fi
-done < <(git -C "$REPO" worktree list --porcelain 2>/dev/null | awk '$1=="worktree"{print $2}')
+  detail=first
+  if claims committed; then detail=full; fi
+  dirty_lines=$(python3 "$HERE/_delivery_status.py" status "$tgt" "$scope" "$detail") || {
+    echo "dotclaude: worktree check failed. Delivery claims remain unverified." >&2
+  }
+  [ -n "$dirty_lines" ] && dirty_lines+=$'\n'
+fi
 
-# Commits that exist on NO remote. Measured as `<tip> --not --remotes`, which asks
-# the honest question — "is this work anywhere but this machine?" — instead of the
-# narrow one. An earlier version compared only <remote>/<main>..<main> and let
-# "pushed" pass while every commit sat on an unpushed feature branch: main was level
-# with origin because the work had never reached it.
-#
-# Never fetches: a network call on every turn is not acceptable. So it measures
-# against the last known remote refs and can over-report work that someone else has
-# since pushed. That direction is the safe one.
+# Only a real delivery claim needs a history walk. Remote checks use the
+# last known refs without fetching. Verification needs no remote evidence
+# once a dirty tree has already made the receipt mandatory.
+unmerged=""
+if claims merged; then
+  unmerged=$(python3 "$HERE/_delivery_status.py" merged "$REPO" "$main_ref")
+  [ -n "$unmerged" ] && unmerged+=$'\n'
+fi
+
 unpushed=0
 unpushed_where=""
-remote_known=1
-if [ -z "$(git -C "$REPO" remote 2>/dev/null)" ]; then
-  remote_known=0
-else
-  tips=""
-  while IFS= read -r tip; do
-    [ -z "$tip" ] && continue
-    tips="$tips $tip"
-    c=$(git -C "$REPO" rev-list --count "$tip" --not --remotes 2>/dev/null || echo 0)
-    [ "${c:-0}" -gt 0 ] && unpushed_where+="    reachable from $tip: $c"$'\n'
-  done < <(
-    {
-      git -C "$REPO" rev-parse --verify --quiet "$MAIN" >/dev/null 2>&1 && printf '%s\n' "$MAIN"
-      git -C "$REPO" worktree list --porcelain 2>/dev/null \
-        | awk '$1=="branch"{sub("refs/heads/","",$2); print $2}'
-    } | sort -u          # main is usually BOTH the branch and a worktree branch
-  )
-  # The TOTAL is the union, not the sum. Summing per-branch counts double-counts a
-  # commit that a feature branch and main both contain after a merge — which is the
-  # normal state at exactly the moment this hook runs.
-  # shellcheck disable=SC2086
-  [ -n "$tips" ] && unpushed=$(git -C "$REPO" rev-list --count $tips --not --remotes 2>/dev/null || echo 0)
+if { claims pushed || { claims verified && [ -z "$dirty_lines" ]; }; } &&
+   [ -n "$(git -C "$REPO" remote 2>/dev/null)" ]; then
+  if report=$(python3 "$HERE/_delivery_status.py" pushed "$REPO" "$main_ref"); then
+    unpushed=$(printf '%s\n' "$report" | sed -n '1p')
+    unpushed_where=$(printf '%s\n' "$report" | sed '1d')
+    unpushed_where+=$'\n'
+  fi
 fi
 
 # ---- judge each claimed rung ------------------------------------------------
@@ -218,7 +173,7 @@ if claims merged && [ -n "$unmerged" ]; then
   violations+="$unmerged"
 fi
 
-if claims pushed && [ "$remote_known" = "1" ] && [ "${unpushed:-0}" -gt 0 ]; then
+if claims pushed && [ "${unpushed:-0}" -gt 0 ]; then
   violations+="  CLAIMED \"$(phrase_for pushed)\" — but $unpushed commit(s) exist on no remote."$'\n'
   # 🔴 These per-branch numbers OVERLAP — do not add them up. After a merge the
   # feature branch and main contain the same commits, so a branch sitting at main's
@@ -287,7 +242,12 @@ fi
 # discrepancy is still stated, it just stops being a wall.
 mkdir -p "$rt" 2>/dev/null
 find "$rt" -name 'delivery-stop.*' -mtime +1 -delete 2>/dev/null
-fp=$(printf '%s|%s|%s' "$rungs" "$head_sha" "$dirty_sha" | _sha)
+head_sha=$(git -C "$tgt" rev-parse HEAD 2>/dev/null || echo "")
+dirty_sha=""
+if claims committed || claims verified; then
+  dirty_sha=$(git -C "$tgt" status --porcelain 2>/dev/null | _sha)
+fi
+fp=$(printf '%s|%s|%s|%s' "$rungs" "$head_sha" "$dirty_sha" "$violations" | _sha)
 prev_fp=""; prev_n=0
 [ -f "$state" ] && read -r prev_fp prev_n < "$state" 2>/dev/null
 if [ "$fp" = "$prev_fp" ]; then n=$((prev_n + 1)); else n=1; fi

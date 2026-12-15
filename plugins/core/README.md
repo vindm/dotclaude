@@ -1,7 +1,8 @@
 # dotclaude
 
 Code review, pre-flight, worktree isolation, guard hooks, and risk-weighted
-testing for Claude Code. Consumed as-is — it works the moment you install.
+testing for Claude Code and Codex. See the [Codex setup](../../README.md#codex-support)
+or install in Claude Code with
 
     claude plugin marketplace add vindm/dotclaude
     claude plugin install dotclaude@dotclaude
@@ -11,7 +12,7 @@ testing for Claude Code. Consumed as-is — it works the moment you install.
 The bold names are what you invoke; none of it needs configuration.
 
 - **`operating-discipline`** — the always-on layer under every task: understand before building, weigh real alternatives, never call a job done that isn't verified.
-- **Guard hooks** — block a force-push or history rewrite, a secret sliding into a commit, a file past the size ceiling — before you ask, no setup.
+- **Guard hooks** — block a force-push or history rewrite, report potential credentials after edits, and apply project-specific file limits.
 - **`pre-flight`** — maps integration points, parallel paths, and cross-boundary risk before a line of code is written; returns a Clear / Caution / Abort verdict with a risk matrix.
 - **`code-review`** — post-implementation review for blast-radius, parallel-path drift, and trust-boundary no-ops that per-file linters miss. Graded S through F.
 - **`decomposition`** — splits a file that has outgrown itself at the right seams, behind a plan you approve first.
@@ -19,7 +20,9 @@ The bold names are what you invoke; none of it needs configuration.
 
 One tool takes a one-time setup:
 
-- **`/dotclaude:worktree`** — for repos where several sessions (or humans + agents) work concurrently and collide in one checkout. Interviews the concurrency shape, authors a blocking main-checkout hook from a tested template, and proves it with a live smoke worktree.
+- **`/dotclaude:worktree`** configures worktree isolation and runs the shared
+  Git tool to create, inspect, verify or remove a worktree. Project recipes
+  supply setup and verification commands.
 
 ## Calibrating the bar
 

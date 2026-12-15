@@ -4,6 +4,59 @@ All notable changes to dotclaude are documented here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project loosely follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html) — minor versions for new layers / skills / principles, patches for fixes and doc corrections.
 
+## [3.7.1] - 2026-12-15
+
+### Fixed
+
+- The delivery hook now checks a skip acknowledgement only when the answer
+  claims that verification passed. Ordinary prose containing “except” or a
+  configured equivalent no longer starts a repository scan.
+- Git checks run only for the claims in the answer. The hook can stop looking
+  for pending changes as soon as it knows a verification receipt is required.
+- Worktree status checks run up to four at a time. Merge and push checks
+  each traverse history once across all relevant branches, even when tags
+  share their names. Paths with spaces retain their full names.
+- A Codex Stop timeout now shows a warning without starting another turn.
+  Conflicting delivery evidence still blocks the claim. Timeouts before tool
+  execution still deny the operation.
+
+### Included in this release
+
+- The Codex packages, shared worktree tool and skill updates developed in
+  September are now available alongside the December memory checks.
+  See [Codex installation](docs/codex-installation.md).
+
+## 2026-09-11 — core 3.7.0
+
+- Move worktree create/status/verify/remove mechanics into one shared Python/Git
+  executor. Use explicit project config and versioned argv recipes; legacy setup
+  hints remain non-executable.
+- Preserve failed preparation and refuse removal of dirty, ignored, locked,
+  unintegrated or index-hidden work. Return registered absolute paths and JSON
+  results; distinguish missing verification from passing checks.
+- Replace generated lifecycle skills with project data and a short shared skill.
+  Keep integration, delivery and leases under project policy. Guard hints route
+  configured projects to the executor without changing enforcement predicates.
+- Add real-repository regression tests and a consumer smoke test. See
+  [verification record](docs/worktree-cli-smoke-test-2026-09-11.md).
+
+## 2026-09-11 — core 3.6.0 / design 3.2.0
+
+- Compact operating discipline while keeping measurement, write-boundary and
+  producer/consumer checks; optional diagnostic examples no longer load routinely.
+- Separate observed behavior from approved requirements, including executable Markdown.
+- Scope setup discovery and interviews; count full candidate inventories before
+  displaying samples; accept existing authorization for concrete changes.
+- Replace universal reuse/type bans with semantic compatibility and project voice;
+  local visual checks no longer require unrelated signup history. Preserve complete
+  declared-flow coverage and impact-based severity in shared roles and principles.
+- Make design setup produce focused source-linked artifacts without length quotas
+  or unconditional loading of all audit methodologies. Bound polish verification,
+  count scope and stopping behavior to the actual task.
+- Split Codex runtime mapping from installation/debugging guidance, preserving
+  shared hooks and all 24 generated skill entry points.
+- Behavioral and packaging evidence: docs/skill-efficiency-smoke-test-2026-09-11.md.
+
 ## [3.5.0] - 2026-12-08
 
 ### Added
@@ -26,6 +79,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   it will stand, with its new text applied, so a product term the edit brings in is caught too.
 - Tests: eight new cases in `test-check-assistant-memory-write.sh` and two in
   `test-check-assistant-memory-bash-write.sh`, each seen red on 3.4.2.
+
+## Codex preview (core 3.5.0 / design 3.1.0) - 2026-09-11
+
+- Add a native Codex build from shared skills, principles, review roles and all
+  11 command-hook registrations. Hook trust remains an explicit host review.
+- Translate multi-file patches, moves, memory content and structured feedback;
+  resolve configuration from nested directories and linked worktrees.
+- Seed shell baselines at SessionStart and support an adapter-provided memory root.
+- Redact credential values in the shared secret checker on both platforms.
+- Document inherited detector limits, unsupported prompt hooks and native activation.
 
 ## [3.4.2] - 2026-09-08
 

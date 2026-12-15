@@ -15,6 +15,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 HOOK="$HERE/check-delivery-claim.sh"
 
 FIX=$(mktemp -d "${TMPDIR:-/tmp}/delivery-gate-fixture.XXXXXX")
+FIX=$(cd "$FIX" && pwd -P) || exit 1
 trap 'rm -rf "$FIX"' EXIT
 
 PROJ="$FIX/proj"
@@ -95,6 +96,20 @@ grep_stderr() {  # grep_stderr <name> <message> <regex-that-must-match>
 echo "--- no claim / not opted in ---"
 t no-claim-silent          "Looked at the code, three places need work."   0
 t empty-message-silent     ""                                             0
+# Ordinary prose used to trigger a full scan and time out in large repositories.
+# A successful exit alone cannot distinguish that scan from a fast no-op.
+no_scan() {
+  local trace="$FIX/$1.trace"
+  : > "$trace"
+  GIT_TRACE="$trace" t "$1" "$2" "$3"
+  if grep -Eq "built-in: git ($4)( |$)" "$trace"; then
+    fail=$((fail+1)); printf 'FAIL %s ran an unrelated Git check\n' "$1"
+  else
+    pass=$((pass+1)); printf 'ok   %s skipped unrelated Git checks\n' "$1"
+  fi
+}
+no_scan skip-only-ru "Пропущенные критические события." 0 'worktree|status|rev-list|rev-parse'
+no_scan skip-only-en "All except the first message." 0 'worktree|status|rev-list|rev-parse'
 write_yml no
 t no-delivery-block-silent "Done, pushed to origin."                      0
 write_yml yes
@@ -117,8 +132,10 @@ git -C "$REPO" worktree add --quiet -b feat/parked "$FWT" 2>/dev/null
 echo three > "$FWT/c.txt"
 git -C "$FWT" add c.txt
 git -C "$FWT" commit --quiet -m "parked work"
-t main-clean-but-branch-unpushed  "Done, pushed to origin."               2
-git -C "$FWT" push --quiet -u origin feat/parked 2>/dev/null
+git -C "$REPO" tag feat/parked main
+no_scan main-clean-but-branch-unpushed "Done, pushed to origin." 2 'status|merge-base'
+no_scan branch-unmerged "Merged into main." 2 'status|remote'
+git -C "$FWT" push --quiet -u origin refs/heads/feat/parked 2>/dev/null
 t branch-pushed-claim-ok          "Done, pushed to origin."               0
 git -C "$REPO" worktree remove "$FWT" 2>/dev/null
 
@@ -132,13 +149,15 @@ git -C "$MWT" add d.txt
 git -C "$MWT" commit --quiet -m "one shared commit"
 git -C "$REPO" merge --no-ff --quiet -m "merge feat/merged" feat/merged
 grep_stderr union-not-sum "Done, pushed to origin." "but 2 commit\\(s\\) exist on no remote"
+grep_stderr branch-count-main "Done, pushed to origin." "reachable from main: 2"
+grep_stderr branch-count-feature "Done, pushed to origin." "reachable from feat/merged: 1"
 git -C "$REPO" push --quiet origin main 2>/dev/null
 git -C "$REPO" worktree remove "$MWT" 2>/dev/null
 
 echo "--- committed rung ---"
 t clean-committed-ok       "Committed."                                   0
 echo dirt >> "$REPO/a.txt"
-t dirty-committed-blocked  "Committed."                                   2
+no_scan dirty-committed-blocked "Committed." 2 'merge-base|rev-list|remote'
 
 echo "--- a NEIGHBOURING session's dirty worktree is not my problem ---"
 # The setup this guard ships into has several agent sessions sharing one repo through
@@ -149,6 +168,17 @@ NWT="$FIX/repo-wt-neighbour"
 git -C "$REPO" worktree add --quiet -b feat/neighbour "$NWT" 2>/dev/null
 echo "someone else's WIP" >> "$NWT/a.txt"
 t neighbour-dirt-not-mine     "Committed."                                   0
+# From outside the repository the hook has to consider all registered trees.
+OUTSIDE="$FIX/neighbour with spaces"
+git -C "$REPO" worktree add --quiet -b feat/spaces "$OUTSIDE"
+echo "also dirty" >> "$OUTSIDE/a.txt"
+outside=$(printf '{"cwd":"%s","session_id":"outside","last_assistant_message":"Committed."}' \
+  "$PROJ" | bash "$HOOK" 2>&1)
+if [ "$?" = 2 ] && [[ "$outside" = *"$NWT"* && "$outside" = *"$OUTSIDE"* ]]; then
+  pass=$((pass+1)); echo "ok   outside-sees-both-dirty-worktrees"
+else
+  fail=$((fail+1)); echo "FAIL outside-sees-both-dirty-worktrees"
+fi
 echo mine >> "$REPO/a.txt"
 t my-own-dirt-still-blocks    "Committed."                                   2
 git -C "$REPO" checkout --quiet -- a.txt

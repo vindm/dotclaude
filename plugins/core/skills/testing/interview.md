@@ -1,3 +1,6 @@
+Use only the questions needed to resolve missing intent under [SKILL.md](SKILL.md).
+Prior answers and existing project evidence count; this is not a mandatory full interview.
+
 # `/dotclaude:testing` interview
 
 3-4 questions, adaptive. Skip what Phase 1 (project scan) already answered. The goal: extract risk priorities + coverage philosophy that can't be read from the codebase alone.
@@ -69,6 +72,7 @@ Skip this question if the project clearly only does behavior tests AND the user 
 
 Summarize back before authoring:
 
-> "Based on our chat: framework = `<X>`, coverage status = `<as-we-go / backlog / none>`, top risk priority = `<user's answer>`, depth = `<behavior-only / +property / +mutation>`. This becomes the top entry in `.claude/dotclaude/test-risk-model.md`, which the `test-architect` agent's audit mode reads to prioritize its findings. About to write the artifact — confirm?"
+> "Based on our chat: framework = `<X>`, coverage status = `<as-we-go / backlog / none>`, top risk priority = `<user's answer>`, depth = `<behavior-only / +property / +mutation>`. This becomes the top entry in `.claude/dotclaude/test-risk-model.md`, which the `test-architect` agent's audit mode reads to prioritize its findings. Here is the concrete artifact/config diff; any remaining unresolved choice is named."
 
-Wait for confirmation, then proceed to Phase 3 of `SKILL.md`.
+Resolve unclear intent and use the apply/verify contract in `SKILL.md`. Clear
+authorization already given for the concrete changes needs no repeated approval.

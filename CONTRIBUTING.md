@@ -128,7 +128,9 @@ file out of the installed cache path, never by trusting the installer's output.
 
 ## What we'll politely decline
 
-- **Contributions that broaden scope to non-Claude-Code AI assistants** (Cursor, Continue, Codex CLI, Aider, etc.). dotclaude is Claude-Code-native; cross-tool support dilutes the methodology.
+- **Per-assistant forks of the methodology.** Claude Code and Codex share the same
+  principles, skills and policy scripts. Platform adapters may translate packaging
+  and tool events; they must not maintain independent copies of policy logic.
 - **Generic / templated content.** The methodology *is* the project-specific derivation pattern. "Here's a one-size-fits-all CLAUDE.md template" is the opposite of what we ship.
 - **Tooling that requires a runtime dependency.** The plugins author files; they don't ship a binary. Anything that needs `npm install` or `pip install` lives elsewhere.
 - **Tests for skills themselves.** Skills are prose; their value emerges from Claude executing them against a real project. Unit-testing prose is theater — use smoke tests instead.

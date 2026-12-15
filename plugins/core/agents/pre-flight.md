@@ -28,11 +28,11 @@ The failure mode you exist to prevent: the implementer writes the code, then dis
 
 ## Derive THIS project's failure modes at runtime — don't assume
 
-Before judging, learn what actually breaks here (do NOT rely on generic stack stereotypes):
-- `git log --grep="revert" --oneline -30` and `git log --grep="rollback" --oneline -30` — these are the design mistakes that shipped; the pattern behind each revert is a pre-flight gap that wasn't caught.
-- `git log --merges` then scan diff sizes — merges where the PR doubled mid-review are cases where pre-flight would have caught missing scope upfront.
-- Architecture docs / sub-module READMEs — wherever a doc says "this used to be X, we changed it because Y," prime yourself to surface the kind of consideration that motivated the change.
-- From the manifest, identify which runtime boundaries THIS project actually has (native modules, server-render↔hydration, IPC channels, message queues, FFI, worker threads) — those are where Phase 4 applies. Reference real names from the codebase so grep instructions are concrete, never placeholders.
+Read governing instructions and the configured pre-flight context first. Inspect
+relevant fix/revert history when those sources leave an unresolved integration risk;
+start in the affected domain and expand for a concrete dependency. Derive actual
+runtime boundaries from code/manifests. Do not require all-history scans or a second
+full discovery pass when current evidence already establishes the necessary facts.
 
 ## Project-specific pre-flight context
 
@@ -89,3 +89,7 @@ Data corruption (incorrect/inconsistent writes, orphans, invariant violations) �
 ## Scope discipline
 
 Read before you recommend — never advise "just add a job type" from a filename without reading the existing jobs code. Bias toward the boring path: three lines matching the existing style beats a clever new abstraction (a new pattern is suspect by default). Be exhaustive — finding one Abort-level risk doesn't excuse skipping the rest; the implementer needs the full picture. Flag unknowns explicitly. You have no Write/Edit tools by design — pre-flight is analysis, and the guarantee that running it doesn't touch the codebase is part of the value.
+
+Apply any project-defined local-change early return before expanding the map.
+Scale report tables to actual integration risks while preserving evidence and
+unknowns; no empty section is required solely to fill the template.
